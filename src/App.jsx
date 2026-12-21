@@ -1,76 +1,73 @@
-import { createSignal, For } from "solid-js";
+import { createSignal, For, onCleanup, onMount } from "solid-js";
+import * as THREE from "three";
 
-const focusAreas = [
-  { icon: "☁", title: "Cloud · AWS", description: "클라우드 인프라의 구성 요소와 네트워크 경계를 이해하고 안전한 아키텍처를 설계하는 데 관심이 있습니다.", tags: ["EC2", "S3", "VPC", "IAM", "RDS"] },
-  { icon: "⌘", title: "Infrastructure", description: "서버 운영의 기본기를 익히고 환경을 코드로 관리해 반복 가능한 인프라를 만드는 것을 지향합니다.", tags: ["Linux", "Docker", "Terraform", "Networking"] },
-  { icon: "⟳", title: "DevOps · Delivery", description: "코드 변경부터 테스트, 빌드, 배포까지 이어지는 흐름을 자동화하고 개선하는 방법을 학습합니다.", tags: ["Git", "GitHub Actions", "CI/CD"] },
-  { icon: "◉", title: "Observability", description: "서비스의 상태를 숫자와 기록으로 파악하고 장애를 빠르게 발견할 수 있는 운영 환경에 관심이 있습니다.", tags: ["Metrics", "Logging", "Monitoring"] },
-  { icon: "⛨", title: "Security", description: "최소 권한 원칙과 비밀 정보 관리 등 처음부터 고려해야 할 보안 기본기를 중요하게 생각합니다.", tags: ["IAM", "Least Privilege", "Secrets"] },
-  { icon: "↗", title: "Continuous Learning", description: "학습한 내용을 문서와 실습으로 남기고, 작은 단위의 개선을 꾸준히 쌓아갑니다.", tags: ["Documentation", "Hands-on", "Git"] },
-];
-const principles = [
-  ["Understand the why", "명령어를 외우기보다 왜 필요한지, 어떤 원리로 동작하는지 이해합니다."],
-  ["Make it repeatable", "누구나 같은 결과를 얻을 수 있도록 과정을 문서화하고 자동화합니다."],
-  ["Improve continuously", "작은 피드백과 회고를 통해 시스템과 역량을 함께 개선합니다."],
-];
-function SectionHeading(props) {
-  return <div class="section-head"><div><div class="section-kicker">{props.number} / {props.kicker}</div><h2 id={props.id}>{props.title}</h2></div>{props.description && <p class="section-intro">{props.description}</p>}</div>;
+const filters=[["all","ALL SYSTEMS"],["cloud","CLOUD"],["devops","DEVOPS"],["infra","INFRA"]];
+const techs=[
+{name:"AWS",group:"cloud",state:"LEARNING",desc:"IAM · VPC · EC2 · S3",icon:"☁",tone:"mint"},
+{name:"DOCKER",group:"devops",state:"EXPLORING",desc:"Container fundamentals",icon:"◈",tone:"blue"},
+{name:"TERRAFORM",group:"infra",state:"EXPLORING",desc:"Infrastructure as Code",icon:"⌘",tone:"violet"},
+{name:"GITHUB ACTIONS",group:"devops",state:"HANDS-ON",desc:"Build · test · deploy",icon:"⟳",tone:"amber"},
+{name:"LINUX",group:"infra",state:"FOUNDATION",desc:"Shell · process · services",icon:"⌁",tone:"mint"},
+{name:"KUBERNETES",group:"devops",state:"ROADMAP",desc:"Container orchestration",icon:"⎈",tone:"blue"}];
+const projects=[
+{n:"01",title:"Cloud Portfolio Platform",category:"DEVOPS / DELIVERY",status:"LIVE",desc:"SolidJS와 Vite로 구성한 포트폴리오를 빌드하고 GitHub Actions로 정적 사이트를 배포하는 파이프라인.",tags:["SolidJS","Vite","GitHub Actions","Pages"],image:"https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1100&q=82",alt:"푸른 지구와 글로벌 네트워크",href:"https://github.com/meoemoeme/liketiger.github.io"},
+{n:"02",title:"Cloud Infrastructure Lab",category:"AWS / INFRASTRUCTURE",status:"LEARNING",desc:"AWS 네트워크와 컴퓨팅 구성 요소를 실습하며 아키텍처, 보안 경계, 비용 요소를 정리하는 학습 트랙.",tags:["AWS","VPC","IAM","EC2"],image:"https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1100&q=82",alt:"푸른 조명의 데이터센터 서버 랙",href:"https://github.com/meoemoeme"},
+{n:"03",title:"Automation Playground",category:"CI/CD / AUTOMATION",status:"EXPLORING",desc:"반복 가능한 빌드와 배포를 목표로 자동화 워크플로우와 개발 생산성 도구를 실험하는 공간.",tags:["CI/CD","YAML","Git","Automation"],image:"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1100&q=82",alt:"전자 회로 기판의 매크로 사진",href:"https://github.com/meoemoeme"}];
+const principles=[["01","Understand deeply","표면적인 사용법을 넘어 시스템이 왜 그렇게 동작하는지 이해합니다."],["02","Automate the repeatable","반복되는 과정은 코드와 자동화로 옮겨 일관성을 만듭니다."],["03","Operate with empathy","사용자와 운영자의 관점에서 안정성, 보안, 비용을 함께 고민합니다."]];
+function Icon(p){const common={viewBox:"0 0 24 24",width:p.size||17,height:p.size||17,fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"};return <svg {...common}>{p.name==="arrow"?<><path d="M5 12h14M12 5l7 7-7 7"/></>:p.name==="github"?<><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 19 4.77 5.07 5.07 0 0 0 18.91 1S17.73.65 15 2.48a13.38 13.38 0 0 0-7 0C5.27.65 4.09 1 4.09 1A5.07 5.07 0 0 0 4 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 8 18.13V22"/></>:p.name==="external"?<><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></>:<><path d="M4 7h16M4 12h16M4 17h16"/></>}</svg>}
+function ThreeScene(){
+ let host;
+ onMount(()=>{
+  let renderer,raf,resizeObserver,intersection,disposed=false;
+  try{
+   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.z=9;
+   renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<650?1.2:1.6));renderer.setClearColor(0,0);host.appendChild(renderer.domElement);
+   scene.add(new THREE.AmbientLight(0x9bded5,1.4));
+   const light=new THREE.PointLight(0x62f0d0,30,18);light.position.set(3,3,5);scene.add(light);
+   const blue=new THREE.PointLight(0x4b7dff,22,16);blue.position.set(-4,-2,2);scene.add(blue);
+   const core=new THREE.Group();scene.add(core);
+   const sphere=new THREE.Mesh(new THREE.IcosahedronGeometry(1.25,3),new THREE.MeshPhysicalMaterial({color:0x142b35,metalness:.8,roughness:.18,emissive:0x0a615b,emissiveIntensity:.55}));
+   core.add(sphere);
+   const wire=new THREE.Mesh(new THREE.IcosahedronGeometry(1.34,2),new THREE.MeshBasicMaterial({color:0x8af5dc,wireframe:true,transparent:true,opacity:.22}));core.add(wire);
+   const rings=[];[1.75,2.05,2.35].forEach((r,i)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,.007,8,144),new THREE.MeshBasicMaterial({color:i===1?0x6a8dff:0x75ead1,transparent:true,opacity:.4}));m.rotation.set(.8+i*.3,.35+i*.5,i*.4);core.add(m);rings.push(m)});
+   const pts=[];for(let i=0;i<32;i++){const t=i*2.399,r=2.05+(i%5)*.23;pts.push(new THREE.Vector3(Math.cos(t)*r,Math.sin(t*1.17)*r*.66,Math.sin(t)*1.2))}
+   const ng=new THREE.SphereGeometry(.027,10,10);pts.forEach((p,i)=>{const n=new THREE.Mesh(ng,new THREE.MeshBasicMaterial({color:i%4===0?0x8b9fff:0x8af5dc}));n.position.copy(p);core.add(n)});
+   const lp=[];pts.forEach((a,i)=>pts.forEach((b,j)=>{if(j>i&&a.distanceTo(b)<1.7)lp.push(a.x,a.y,a.z,b.x,b.y,b.z)}));
+   const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.Float32BufferAttribute(lp,3));core.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x66cfc4,transparent:true,opacity:.16})));
+   const stars=new Float32Array(450*3);for(let i=0;i<450;i++){stars[i*3]=(Math.random()-.5)*15;stars[i*3+1]=(Math.random()-.5)*10;stars[i*3+2]=(Math.random()-.5)*7-1}
+   const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0x9bb9d8,size:.014,transparent:true,opacity:.7})));
+   const pointer={x:0,y:0,tx:0,ty:0};const move=e=>{const r=host.getBoundingClientRect();pointer.tx=((e.clientX-r.left)/r.width-.5)*.7;pointer.ty=((e.clientY-r.top)/r.height-.5)*.5};host.addEventListener("pointermove",move,{passive:true});
+   const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);camera.aspect=w/h;camera.position.z=w<600?10.5:9;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+   resizeObserver=new ResizeObserver(resize);resizeObserver.observe(host);resize();
+   let visible=true;intersection=new IntersectionObserver(([e])=>visible=e.isIntersecting);intersection.observe(host);
+   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches,clock=new THREE.Clock();
+   const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);if(!visible)return;const t=clock.getElapsedTime();pointer.x+=(pointer.tx-pointer.x)*.035;pointer.y+=(pointer.ty-pointer.y)*.035;core.rotation.y=t*(reduced?.025:.09)+pointer.x;core.rotation.x=Math.sin(t*.18)*.12+pointer.y;sphere.rotation.y=-t*.12;wire.rotation.x=t*.06;rings.forEach((r,i)=>r.rotation.z+=(i%2?-1:1)*(reduced?.0002:.001));stars.rotation.y=t*.008;renderer.render(scene,camera)};
+   animate();
+   onCleanup(()=>{disposed=true;cancelAnimationFrame(raf);intersection?.disconnect();resizeObserver?.disconnect();host?.removeEventListener("pointermove",move);scene.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});renderer?.dispose();renderer?.domElement.remove()});
+  }catch(e){console.warn("WebGL unavailable; CSS fallback active.",e);renderer?.dispose()}
+ });
+ return <div class="three-host" ref={host} aria-hidden="true"><div class="scene-fallback"/></div>
 }
-export default function App() {
-  const [menuOpen, setMenuOpen] = createSignal(false);
-  const year = new Date().getFullYear();
-  const closeMenu = () => setMenuOpen(false);
-  return <>
-    <a class="skip-link" href="#main">본문 바로가기</a>
-    <header class="shell site-header">
-      <a class="brand" href="#top" aria-label="Cloud Log 홈">cloud<span class="brand-mark">.</span>log</a>
-      <button class="menu-toggle" type="button" aria-label={menuOpen() ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen()} aria-controls="primary-nav" onClick={() => setMenuOpen(!menuOpen())}><span></span><span></span><span></span></button>
-      <nav class={{nav:true,"nav-open":menuOpen()}} id="primary-nav" aria-label="주요 메뉴">
-        <a href="#about" onClick={closeMenu}>소개</a><a href="#focus" onClick={closeMenu}>관심 분야</a><a href="#journey" onClick={closeMenu}>성장 방향</a><a href="#contact" onClick={closeMenu}>연락</a>
-      </nav>
-    </header>
-    <main id="main">
-      <section class="shell hero" id="top" aria-labelledby="hero-title">
-        <div>
-          <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> JUNIOR CLOUD ENGINEER</div>
-          <h1 id="hero-title">안정적인 서비스를 만드는<br/><span class="accent">인프라 엔지니어</span>를 꿈꿉니다.</h1>
-          <p class="hero-copy">안녕하세요. AWS 클라우드 엔지니어와 DevOps·인프라 엔지니어를 목표로 성장하고 있는 주니어 개발자입니다. 작은 자동화부터 안정적인 운영 환경까지, 원리를 이해하고 직접 구축하며 배운 내용을 기록합니다.</p>
-          <div class="actions"><a class="z-button z-button-primary" href="#focus">관심 기술 살펴보기 <span aria-hidden="true">↘</span></a><a class="z-button z-button-quiet" href="#contact">함께 이야기하기</a></div>
-        </div>
-        <aside class="terminal" aria-label="엔지니어링 관심 분야">
-          <div class="terminal-top" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div><span class="prompt">$</span> whoami</div><div><span class="value">junior</span> cloud engineer</div><br/>
-          <div><span class="key">focus</span>: <span class="value">cloud & automation</span></div><div><span class="key">platform</span>: AWS</div><div><span class="key">mindset</span>: learn · build · improve</div>
-          <div class="terminal-note"># 꾸준히 배우고, 직접 만들고, 기록합니다.</div>
-        </aside>
-      </section>
-      <section class="section" id="about" aria-labelledby="about-title"><div class="shell">
-        <SectionHeading number="01" kicker="ABOUT" id="about-title" title="기술을 이해하고, 운영을 생각합니다." description="개발 경험을 바탕으로 애플리케이션이 안정적으로 배포되고 운영되는 과정에 관심을 넓히고 있습니다."/>
-        <div class="grid">
-          <article class="z-card"><div class="card-icon" aria-hidden="true">⌘</div><h3>기초부터 탄탄하게</h3><p>Linux, 네트워크, 서버와 클라우드의 기본 원리를 이해하고 문제를 단계적으로 해결하는 습관을 기릅니다.</p></article>
-          <article class="z-card"><div class="card-icon" aria-hidden="true">⇄</div><h3>반복 작업은 자동화</h3><p>CI/CD와 IaC를 학습하며 배포 과정을 일관되고 재현 가능하게 만드는 방법을 익힙니다.</p></article>
-          <article class="z-card"><div class="card-icon" aria-hidden="true">⌁</div><h3>운영 관점으로 개선</h3><p>모니터링과 로그를 통해 시스템 상태를 파악하고, 가용성·보안·비용을 함께 고려합니다.</p></article>
-        </div>
-      </div></section>
-      <section class="section" id="focus" aria-labelledby="focus-title"><div class="shell">
-        <SectionHeading number="02" kicker="TECHNICAL FOCUS" id="focus-title" title="관심 있게 학습하는 영역" description="현재의 학습 방향을 정리한 목록입니다. 실제 숙련도나 실무 경험을 과장하지 않고, 학습과 프로젝트를 통해 하나씩 채워가고 있습니다."/>
-        <div class="grid"><For each={focusAreas}>{area=><article class="z-card"><div class="card-icon" aria-hidden="true">{area.icon}</div><h3>{area.title}</h3><p>{area.description}</p><div class="tag-list"><For each={area.tags}>{tag=><span class="tag">{tag}</span>}</For></div></article>}</For></div>
-      </div></section>
-      <section class="section" id="journey" aria-labelledby="journey-title"><div class="shell">
-        <SectionHeading number="03" kicker="GROWTH PATH" id="journey-title" title="배우고 싶은 것, 만들어 보고 싶은 것" description="아직 성장 중인 단계인 만큼, 학습 목표를 실제로 동작하는 결과물로 연결하는 데 집중합니다."/>
-        <div class="journey">
-          <article class="z-card"><div class="journey-label">NOW · FOUNDATION</div><h3>기본기를 실습으로 연결하기</h3><ul><li>Linux와 네트워크 기초를 명확하게 이해하기</li><li>AWS 핵심 서비스로 작은 인프라 구성하기</li><li>Git 기반 협업과 자동화 흐름 익히기</li></ul></article>
-          <article class="z-card"><div class="journey-label">NEXT · BUILD & OPERATE</div><h3>배포부터 운영까지 경험하기</h3><ul><li>Terraform으로 인프라 구성 과정을 코드화하기</li><li>CI/CD 파이프라인을 설계하고 배포 자동화하기</li><li>모니터링·로그·보안까지 고려한 프로젝트 완성하기</li></ul></article>
-        </div>
-      </div></section>
-      <section class="section" aria-labelledby="values-title"><div class="shell">
-        <SectionHeading number="04" kicker="PRINCIPLES" id="values-title" title="일하는 태도"/>
-        <div class="principles"><For each={principles}>{item=><div class="principle"><strong>{item[0]}</strong><p>{item[1]}</p></div>}</For></div>
-      </div></section>
-      <section class="section" id="contact" aria-labelledby="contact-title"><div class="shell">
-        <div class="contact"><div><div class="section-kicker">05 / CONTACT</div><h2 id="contact-title">함께 배우고 성장하고 싶습니다.</h2><p>프로젝트와 기술에 관한 이야기는 GitHub를 통해 나눌 수 있습니다.</p></div><a class="z-button z-button-primary" href="https://github.com/meoemoeme" target="_blank" rel="noopener noreferrer">GitHub 프로필 보기 <span aria-hidden="true">↗</span></a></div>
-      </div></section>
-    </main>
-    <footer class="shell"><span>© {year} Cloud Log. Built with care.</span><span>Learn · Build · Improve</span></footer>
-  </>;
+function Reveal(p){let el;onMount(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches||!("IntersectionObserver"in window)){el?.classList.add("visible");return}const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){el?.classList.add("visible");io.disconnect()}},{threshold:.12});io.observe(el);onCleanup(()=>io.disconnect())});return <div ref={el} class="reveal">{p.children}</div>}
+export default function App(){
+ const [menu,setMenu]=createSignal(false),[filter,setFilter]=createSignal("all"),[copied,setCopied]=createSignal(false);
+ const shown=()=>filter()==="all"?techs:techs.filter(t=>t.group===filter());
+ const copy=async()=>{try{await navigator.clipboard.writeText("hello@liketiger.dev");setCopied(true);setTimeout(()=>setCopied(false),1800)}catch{location.href="mailto:hello@liketiger.dev"}};
+ const close=()=>setMenu(false);
+ return <>
+ <a class="skip-link" href="#main">본문 바로가기</a><div class="ambient ambient-a"/><div class="ambient ambient-b"/>
+ <header class="topbar"><a class="brand" href="#top"><span>◈</span> CLOUD<span class="mint">/</span>LOG</a><div class="availability"><i/> OPEN TO OPPORTUNITIES</div><button class="mobile-menu" aria-label={menu()?"메뉴 닫기":"메뉴 열기"} aria-expanded={menu()} onClick={()=>setMenu(!menu())}><Icon name="menu"/></button><nav classList={{"main-nav":true,open:menu()}} aria-label="주요 메뉴"><a href="#about" onClick={close}>ABOUT</a><a href="#stack" onClick={close}>STACK</a><a href="#work" onClick={close}>LAB</a><a href="#contact" onClick={close}>CONTACT</a></nav><a class="nav-cta" href="https://github.com/meoemoeme" target="_blank" rel="noopener noreferrer">GITHUB <Icon name="external" size={13}/></a></header>
+ <main id="main">
+ <section class="hero" id="top"><div class="hero-grid"/><div class="hero-copy"><div class="eyebrow"><i/> CLOUD ENGINEERING / 2026</div><h1>BUILDING<br/>BEYOND<br/><span class="gradient">THE CLOUD.</span></h1><p class="hero-description">안정적인 시스템에는 좋은 설계와 끊임없는 개선이 필요합니다. 클라우드와 자동화의 원리를 탐구하며 더 나은 인프라를 만들어가는 주니어 엔지니어입니다.</p><div class="hero-actions"><a class="button primary" href="#work">EXPLORE MY LAB <Icon name="arrow"/></a><a class="button ghost" href="https://github.com/meoemoeme" target="_blank" rel="noopener noreferrer"><Icon name="github"/> GITHUB PROFILE</a></div><div class="hero-meta"><span>● LEARN / BUILD / AUTOMATE</span><span>BASED IN KOREA · UTC+9</span></div></div>
+ <div class="hero-visual"><ThreeScene/><div class="orbit-label label-top">● DISTRIBUTED SYSTEMS</div><div class="orbit-label label-bottom">FIG. 001 — CLOUD ECOSYSTEM</div><div class="float-card float-top"><b>⌘</b><span>INFRASTRUCTURE<small>AS CODE</small></span><i>↗</i></div><div class="float-card float-bottom"><b class="blue">⌁</b><span>CONTINUOUS<small>DELIVERY</small></span><i>↗</i></div><div class="visual-index">01 <span>/</span> 05</div></div><div class="scroll-cue">— SCROLL TO EXPLORE</div></section>
+ <div class="ticker" aria-label="Engineering topics"><div class="ticker-track"><For each={["CLOUD NATIVE","AUTOMATION FIRST","INFRASTRUCTURE AS CODE","RELIABILITY","CONTINUOUS DELIVERY","CLOUD NATIVE","AUTOMATION FIRST","INFRASTRUCTURE AS CODE","RELIABILITY","CONTINUOUS DELIVERY"]}>{x=><span>{x}<b>✳</b></span>}</For></div></div>
+ <section class="section" id="about"><div class="section-topline"><span>01 / THE ENGINEER</span><span>WHO I AM</span></div><div class="about-layout"><Reveal><div><div class="micro">A LITTLE INTRODUCTION</div><h2 class="display">CURIOUS<br/>BY NATURE.<br/><em>ENGINEER</em><br/>BY CHOICE.</h2></div></Reveal><Reveal><div class="about-text"><p class="lead">안녕하세요. 클라우드 환경을 이해하고, 자동화로 반복을 줄이며, 안정적인 서비스를 만드는 엔지니어를 지향합니다.</p><p>개발 경험을 기반으로 시스템이 배포되고 운영되는 전체 흐름에 관심을 넓히고 있습니다. 아직 배울 것이 많기에 작은 실험도 기록하고, 실패의 원인을 찾아 다음 개선으로 연결합니다.</p><div class="facts"><div><b>01</b> 원리를 이해하는 학습</div><div><b>02</b> 직접 구축하는 실습</div><div><b>03</b> 기록하고 개선하는 습관</div></div></div></Reveal></div></section>
+ <section class="section" id="stack"><div class="section-topline"><span>02 / TECH RADAR</span><span>LEARN · EXPLORE · BUILD</span></div><Reveal><div class="section-title"><div><div class="micro">TOOLS OF THE TRADE</div><h2 class="display">THE <span class="gradient">STACK.</span></h2></div><p>현재 학습 중인 기술과 관심 영역을 탐색해 보세요. 카테고리를 선택하면 카드가 실시간으로 필터링됩니다.</p></div></Reveal><div class="filters" role="group" aria-label="기술 분야 필터"><For each={filters}>{f=><button classList={{filter:true,active:filter()===f[0]}} aria-pressed={filter()===f[0]} onClick={()=>setFilter(f[0])}>{f[1]} <span>↗</span></button>}</For></div><div class="tech-grid"><For each={shown()}>{(t,i)=><Reveal><article class="tech-card"><div class="tech-top"><b class={t.tone}>{t.icon}</b><span>{t.state}</span></div><div class="tech-main"><small>{t.group.toUpperCase()} / TOOLSET</small><h3>{t.name}</h3><p>{t.desc}</p></div><div class="tech-foot">TECHNOLOGY <span>↗</span></div></article></Reveal>}</For></div></section>
+ <section class="manifesto"><div class="manifesto-inner"><div class="micro">ENGINEERING MANIFESTO / 003</div><p>DON'T JUST<br/>MAKE IT WORK.<br/><span>MAKE IT</span> <em>LAST.</em></p><small>RELIABILITY IS A FEATURE, NOT AN AFTERTHOUGHT.</small></div></section>
+ <section class="section" id="work"><div class="section-topline"><span>03 / SELECTED LABS</span><span>EXPERIMENTS & BUILDS</span></div><Reveal><div class="section-title"><div><div class="micro">FROM IDEAS TO INFRASTRUCTURE</div><h2 class="display">THE <span class="gradient">LAB.</span></h2></div><p>학습과 실험을 결과물로 연결하는 공간입니다. 진행 상태를 구분해 실제 구축 경험과 학습 목표를 명확히 표시합니다.</p></div></Reveal><div class="projects"><For each={projects}>{p=><Reveal><article class="project"><div class="project-image"><img src={p.image} alt={p.alt} loading="lazy" decoding="async"/><span>LAB / {p.n}</span><b>↗</b></div><div class="project-info"><div class="project-meta">{p.category}<i>{p.status}</i></div><h3>{p.title}</h3><p>{p.desc}</p><div class="tags"><For each={p.tags}>{t=><span>{t}</span>}</For></div><a href={p.href} target="_blank" rel="noopener noreferrer">EXPLORE PROJECT <Icon name="arrow"/></a></div></article></Reveal>}</For></div></section>
+ <section class="section"><div class="section-topline"><span>04 / OPERATING PRINCIPLES</span><span>HOW I THINK</span></div><Reveal><div class="section-title"><div><div class="micro">A BETTER WAY TO BUILD</div><h2 class="display">THE <span class="gradient">MINDSET.</span></h2></div></div></Reveal><div class="principles"><For each={principles}>{p=><Reveal><article><span>{p[0]}</span><h3>{p[1]}</h3><p>{p[2]}</p><i/></article></Reveal>}</For></div></section>
+ <section class="contact" id="contact"><div class="contact-orb"/><div class="contact-content"><div class="micro">05 / OPEN CONNECTION</div><h2>LET'S BUILD<br/><span class="gradient">SOMETHING</span><br/>RELIABLE.</h2><p>좋은 시스템과 기술에 관한 대화를 환영합니다.<br/>함께 배우고 성장할 기회를 기다립니다.</p><div class="hero-actions"><a class="button primary" href="https://github.com/meoemoeme" target="_blank" rel="noopener noreferrer"><Icon name="github"/> CONNECT ON GITHUB <Icon name="arrow"/></a><button class="button ghost" onClick={copy}>{copied()?"COPIED ✓":"COPY CONTACT EMAIL"}</button></div></div></section>
+ </main><footer class="footer"><a class="brand" href="#top"><span>◈</span> CLOUD<span class="mint">/</span>LOG</a><span>DESIGNED TO LEARN. BUILT TO IMPROVE.</span><span>© {new Date().getFullYear()} · ALL SYSTEMS NOMINAL</span></footer>
+ </>
 }
