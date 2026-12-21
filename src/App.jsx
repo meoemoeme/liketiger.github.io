@@ -1,4 +1,4 @@
-import { createSignal, createEffect, For, onCleanup } from "solid-js";
+import { createSignal, For, onSettled } from "solid-js";
 import * as THREE from "three";
 
 const filters=[["all","ALL SYSTEMS"],["cloud","CLOUD"],["devops","DEVOPS"],["infra","INFRA"]];
@@ -17,7 +17,7 @@ const principles=[["01","Understand deeply","표면적인 사용법을 넘어 �
 function Icon(p){const common={viewBox:"0 0 24 24",width:p.size||17,height:p.size||17,fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"};return <svg {...common}>{p.name==="arrow"?<><path d="M5 12h14M12 5l7 7-7 7"/></>:p.name==="github"?<><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 19 4.77 5.07 5.07 0 0 0 18.91 1S17.73.65 15 2.48a13.38 13.38 0 0 0-7 0C5.27.65 4.09 1 4.09 1A5.07 5.07 0 0 0 4 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 8 18.13V22"/></>:p.name==="external"?<><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></>:<><path d="M4 7h16M4 12h16M4 17h16"/></>}</svg>}
 function ThreeScene(){
  let host;
- createEffect(()=>{
+ onSettled(()=>{
   let renderer,raf,resizeObserver,intersection,disposed=false;
   try{
    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.z=9;
@@ -44,12 +44,12 @@ function ThreeScene(){
    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches,clock=new THREE.Clock();
    const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);if(!visible)return;const t=clock.getElapsedTime();pointer.x+=(pointer.tx-pointer.x)*.035;pointer.y+=(pointer.ty-pointer.y)*.035;core.rotation.y=t*(reduced?.025:.09)+pointer.x;core.rotation.x=Math.sin(t*.18)*.12+pointer.y;sphere.rotation.y=-t*.12;wire.rotation.x=t*.06;rings.forEach((r,i)=>r.rotation.z+=(i%2?-1:1)*(reduced?.0002:.001));stars.rotation.y=t*.008;renderer.render(scene,camera)};
    animate();
-   onCleanup(()=>{disposed=true;cancelAnimationFrame(raf);intersection?.disconnect();resizeObserver?.disconnect();host?.removeEventListener("pointermove",move);scene.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});renderer?.dispose();renderer?.domElement.remove()});
+   return ()=>{disposed=true;cancelAnimationFrame(raf);intersection?.disconnect();resizeObserver?.disconnect();host?.removeEventListener("pointermove",move);scene.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});renderer?.dispose();renderer?.domElement.remove()};
   }catch(e){console.warn("WebGL unavailable; CSS fallback active.",e);renderer?.dispose()}
  });
  return <div class="three-host" ref={host} aria-hidden="true"><div class="scene-fallback"/></div>
 }
-function Reveal(p){let el;createEffect(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches||!("IntersectionObserver"in window)){el?.classList.add("visible");return}const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){el?.classList.add("visible");io.disconnect()}},{threshold:.12});io.observe(el);onCleanup(()=>io.disconnect())});return <div ref={el} class="reveal">{p.children}</div>}
+function Reveal(p){let el;onSettled(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches||!("IntersectionObserver"in window)){el?.classList.add("visible");return}const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){el?.classList.add("visible");io.disconnect()}},{threshold:.12});io.observe(el);return ()=>io.disconnect()});return <div ref={el} class="reveal">{p.children}</div>}
 export default function App(){
  const [menu,setMenu]=createSignal(false),[filter,setFilter]=createSignal("all"),[copied,setCopied]=createSignal(false);
  const shown=()=>filter()==="all"?techs:techs.filter(t=>t.group===filter());
