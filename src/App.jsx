@@ -25,7 +25,7 @@ export default function App() {
     <header class="shell site-header">
       <a class="brand" href="#top" aria-label="Cloud Log 홈">cloud<span class="brand-mark">.</span>log</a>
       <button class="menu-toggle" type="button" aria-label={menuOpen() ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen()} aria-controls="primary-nav" onClick={() => setMenuOpen(!menuOpen())}><span></span><span></span><span></span></button>
-      <nav classList={{nav:true,"nav-open":menuOpen()}} id="primary-nav" aria-label="주요 메뉴">
+      <nav class={{nav:true,"nav-open":menuOpen()}} id="primary-nav" aria-label="주요 메뉴">
         <a href="#about" onClick={closeMenu}>소개</a><a href="#focus" onClick={closeMenu}>관심 분야</a><a href="#journey" onClick={closeMenu}>성장 방향</a><a href="#contact" onClick={closeMenu}>연락</a>
       </nav>
     </header>
